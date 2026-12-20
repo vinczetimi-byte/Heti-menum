@@ -1,1 +1,185 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heti menüm</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui;background:#fff8ef;color:#254638;margin:0;padding:18px;max-width:850px;margin:auto}
+h1{color:#23634e}
+.card,section{background:white;padding:18px;border-radius:20px;margin:14px 0;box-shadow:0 4px 15px #0000000d}
+button,input,select{font:inherit;padding:10px;border:1px solid #ddd;border-radius:10px;max-width:100%}
+button{background:#23634e;color:white;border:0}
+label{display:block;margin:10px 0}
+.photo{font-size:65px;text-align:center;background:#e5efda;border-radius:15px;padding:15px}
+small{color:#856030}
+</style>
+</head>
+<body>
+<h1>🌿 Heti menüm</h1>
+<p>Tervezd meg a heti ebédjeidet!</p>
 
+<section>
+<h2>⚙️ Beállítások</h2>
+<label>Heti keret (Ft)
+<input id="budget" type="number" value="15000" min="0">
+</label>
+<label>Kerülendő alapanyagok
+<input id="exclude" placeholder="Vesszővel elválasztva">
+</label>
+<label>Pollenallergiák
+<input id="pollen" placeholder="Saját beállítás">
+</label>
+<button onclick="render()">Mentés és szűrés</button>
+<p><small>Az allergiabeállítások a böngésződben tárolódnak. Az automatikus keresztallergén-szűrés még fejlesztés alatt áll.</small></p>
+</section>
+
+<section>
+<h2>🍽️ Heti receptek</h2>
+<p id="status"></p>
+<div id="recipes"></div>
+</section>
+
+<section>
+<h2>🛒 Bevásárlólista</h2>
+<div id="shopping"></div>
+<h3 id="total"></h3>
+<p id="remaining"></p>
+<button onclick="window.print()">Lista nyomtatása</button>
+</section>
+
+<script>
+const recipes=[
+["Kókuszos tofu-rizs","🍛",25,32,
+[["Tofu",180],["Rizs",75],["Brokkoli",150],["Kókusztej",80]],
+"Főzd meg a rizst, pirítsd meg a tofut, majd párold össze a brokkolival és a kókusztejjel."],
+["Vöröslencsés quinoa","🥣",25,30,
+[["Vöröslencse",100],["Quinoa",65],["Cukkini",150],["Olívaolaj",10]],
+"Főzd meg a lencsét és a quinoát, majd keverd össze a párolt cukkinivel."],
+["Csicseriborsós tofu-tál","🥗",20,33,
+[["Tofu",150],["Csicseriborsó",150],["Rizs",65],["Olívaolaj",10]],
+"Pirítsd meg a tofut, add hozzá a főtt csicseriborsót és a főtt rizst."],
+["Fehérbabos ragu","🍲",25,28,
+[["Fehérbab",180],["Tofu",100],["Passata",150],["Rizs",60]],
+"Főzd össze a babot, a tofut és a paradicsomot, majd tálald főtt rizzsel."],
+["Brokkolis lencsetál","🥦",25,32,
+[["Vöröslencse",110],["Rizs",70],["Brokkoli",180],["Olívaolaj",10]],
+"Főzd meg a lencsét és a rizst, majd keverd össze a párolt brokkolival."],
+["Quinoás tofu","🍚",25,35,
+[["Tofu",200],["Quinoa",80],["Brokkoli",150],["Olívaolaj",10]],
+"Főzd meg a quinoát, pirítsd meg a tofut és a brokkolit, majd keverd össze."]
+];
+
+const products={
+"Tofu":[200,650],
+"Rizs":[1000,850],
+"Brokkoli":[450,750],
+"Kókusztej":[400,850],
+"Vöröslencse":[500,850],
+"Quinoa":[500,1500],
+"Cukkini":[500,600],
+"Olívaolaj":[500,2500],
+"Csicseriborsó":[240,450],
+"Fehérbab":[240,450],
+"Passata":[500,650]
+};
+
+const stores=["Nincs megadva","Lidl","Aldi","Spar","Penny","Tesco"];
+const $=id=>document.getElementById(id);
+let state={selected:{},prices:{},stores:{},budget:15000,exclude:"",pollen:""};
+
+try{
+Object.assign(state,JSON.parse(localStorage.getItem("hetiMenu")||"{}"));
+}catch(e){}
+
+$("budget").value=state.budget;
+$("exclude").value=state.exclude;
+$("pollen").value=state.pollen;
+
+function choose(i,n){
+n=Number(n);
+if(n && !state.selected[i] && Object.keys(state.selected).length>=3){
+alert("Legfeljebb három receptet válassz!");
+render();return;
+}
+let other=Object.entries(state.selected).reduce((s,[k,v])=>s+(Number(k)===i?0:v),0);
+if(other+n>7){
+alert("Legfeljebb hét adagot válassz!");
+render();return;
+}
+if(n)state.selected[i]=n;
+else delete state.selected[i];
+render();
+}
+
+function render(){
+state.budget=Number($("budget").value);
+state.exclude=$("exclude").value;
+state.pollen=$("pollen").value;
+let excluded=state.exclude.toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);
+$("recipes").innerHTML="";
+recipes.forEach((r,i)=>{
+if(r[4].some(x=>excluded.some(e=>x[0].toLowerCase().includes(e)))){
+delete state.selected[i];return;
+}
+let card=document.createElement("div");
+card.className="card";
+card.innerHTML=`
+<div class="photo">${r[1]}</div>
+<h3>${r[0]}</h3>
+<p>${r[2]} perc · kb. ${r[3]} g fehérje/adag</p>
+<details><summary>Recept megtekintése</summary>
+<p>${r[5]}</p>
+<p>${r[4].map(x=>x[1]+" g "+x[0]).join(", ")}</p>
+</details>
+<label>Adagok:
+<select onchange="choose(${i},this.value)">
+${[0,1,2,3,4,5,6,7].map(n=>`<option ${n===(state.selected[i]||0)?"selected":""}>${n}</option>`).join("")}
+</select></label>`;
+$("recipes").appendChild(card);
+});
+
+let count=Object.values(state.selected).reduce((a,b)=>a+b,0);
+$("status").textContent=Object.keys(state.selected).length+"/3 recept · "+count+"/7 adag";
+
+let sums={};
+Object.entries(state.selected).forEach(([i,n])=>{
+recipes[i][4].forEach(([k,g])=>sums[k]=(sums[k]||0)+g*n);
+});
+
+let total=0;
+$("shopping").innerHTML="";
+Object.entries(sums).forEach(([k,g])=>{
+let [size,price]=products[k];
+price=state.prices[k]??price;
+let packs=Math.ceil(g/size);
+total+=packs*price;
+let row=document.createElement("div");
+row.className="card";
+row.innerHTML=`
+<label><input type="checkbox"> <b>${k}</b> – ${g} g</label>
+<p>${packs} csomag</p>
+<label>Csomagár (Ft):
+<input type="number" min="0" value="${price}" onchange="state.prices['${k}']=Math.max(0,Number(this.value));render()">
+</label>
+<select onchange="state.stores['${k}']=this.value;render()">
+${stores.map(s=>`<option ${s===state.stores[k]?"selected":""}>${s}</option>`).join("")}
+</select>
+<p>${packs*price} Ft</p>`;
+$("shopping").appendChild(row);
+});
+
+$("total").textContent="Becsült bevásárlás: "+total+" Ft";
+$("remaining").textContent="Fennmaradó keret: "+(state.budget-total)+" Ft";
+let used=new Set(Object.keys(sums).map(k=>state.stores[k]).filter(s=>s&&s!==stores[0]));
+if(used.size>2)$("remaining").textContent+=" · Több mint két üzlet!";
+try{localStorage.setItem("hetiMenu",JSON.stringify(state))}catch(e){}
+}
+render();
+</script>
+<section>
+<small>Az árak és tápértékek becslések. Mindig ellenőrizd a termékek allergénjelölését és az egyéni toleranciádat.</small>
+</section>
+</body>
+</html>
